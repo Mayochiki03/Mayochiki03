@@ -1,0 +1,41 @@
+name: Update profile assets
+
+on:
+  schedule:
+    - cron: '17 17 * * *' # every day at 00:17 Bangkok time
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'profile.config.mjs'
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build static tiles
+        run: node scripts/build-assets.mjs
+
+      - name: Build contribution heatmap
+        run: node scripts/generate-heatmap.mjs
+        env:
+          # Optional: add a PROFILE_TOKEN secret (read:user) if private work is not counted with the default token.
+          GH_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_LOGIN: ${{ github.repository_owner }}
+
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          git diff --cached --quiet || (git commit -m "Update profile assets" && git push)
